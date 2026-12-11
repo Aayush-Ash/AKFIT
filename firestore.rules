@@ -1,0 +1,104 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Verified identity: Google/verified Email OR Phone OTP verified user
+    function isVerifiedIdentity() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        (request.auth.token.phone_number is string && request.auth.token.phone_number.size() >= 6)
+      );
+    }
+
+    // Standalone Validation Blueprint for UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'authMethod',
+        'hasAssessment',
+        'savedSplit',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'authMethod',
+        'hasAssessment',
+        'assessment',
+        'savedSplit',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.uid == request.auth.uid &&
+      data.displayName is string &&
+      data.displayName.size() <= 80 &&
+      data.authMethod is string &&
+      data.authMethod in ['google', 'email', 'phone'] &&
+      data.hasAssessment is bool &&
+      (!('assessment' in data) || data.assessment == null || data.assessment is map) &&
+      data.savedSplit is list &&
+      data.savedSplit.size() <= 25 &&
+      (data.savedSplit.size() == 0 || data.savedSplit[0] is map) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Private Per-User Profile, Strength Matrix & Workout Split
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isVerifiedIdentity() &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isVerifiedIdentity() &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'authMethod', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['hasAssessment', 'assessment', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['savedSplit', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['hasAssessment', 'assessment', 'savedSplit', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'authMethod', 'hasAssessment', 'assessment', 'savedSplit', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId) && isVerifiedIdentity();
+    }
+  }
+}

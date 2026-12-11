@@ -1,0 +1,6 @@
+{
+  "name": "AKFitness",
+  "description": "Interactive biomechanics lab, anatomical muscle map, supercompensation recovery simulator, precision macro calculator, and HIIT timer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
