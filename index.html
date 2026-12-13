@@ -3,24 +3,69 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AKFitness — Biomechanics & Precision Training Lab</title>
+    <title>AKFitness — Biomechanics &amp; Precision Training Lab</title>
     <meta
       name="description"
-      content="Interactive biomechanics lab, anatomical muscle map, supercompensation recovery simulator, precision macro calculator, and HIIT timer."
+      content="Explore an interactive anatomical muscle lab, model 7-day recovery waves, calculate daily macros, log workouts, and run a drift-free HIIT timer."
     />
-    <meta property="og:title" content="AKFitness — Biomechanics & Precision Training Lab" />
+    <meta name="theme-color" content="#090C11" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="AKFitness" />
+
+    <!-- Icons -->
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Canonical & OpenGraph / Twitter Social Cards -->
+    <link rel="canonical" href="https://akfitness.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AKFitness" />
+    <meta property="og:url" content="https://akfitness.app/" />
+    <meta property="og:title" content="AKFitness — Biomechanics &amp; Precision Training Lab" />
     <meta
       property="og:description"
-      content="Interactive biomechanics lab, anatomical muscle map, supercompensation recovery simulator, precision macro calculator, and HIIT timer."
+      content="Explore an interactive anatomical muscle lab, model 7-day recovery waves, calculate daily macros, log workouts, and run a drift-free HIIT timer."
     />
-    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="AKFitness Biomechanics and Precision Training Lab" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AKFitness — Biomechanics &amp; Precision Training Lab" />
+    <meta
+      name="twitter:description"
+      content="Interactive anatomical muscle lab, recovery simulator, precision macro calculator, workout log, and HIIT timer."
+    />
+    <meta name="twitter:image" content="/og-card.png" />
+
+    <!-- Schema.org Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "AKFitness — Biomechanics & Precision Training Lab",
+        "applicationCategory": "HealthApplication",
+        "operatingSystem": "All",
+        "description": "Interactive anatomical muscle biomechanics lab, 7-day supercompensation recovery simulator, precision macro calculator, workout logger, and drift-free HIIT timer.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+
+    <!-- Trimmed Google Font Weights with font-display: swap -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap"
       rel="stylesheet"
     />
+
     <script>
       (function () {
         try {
@@ -35,7 +80,21 @@
     </script>
   </head>
   <body class="bg-[#F6F7F9] text-slate-900 dark:bg-[#090C11] dark:text-slate-100 antialiased selection:bg-[#B8F500] selection:text-slate-950">
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static crawlable fallback intro before React mounts -->
+      <main style="max-width:720px;margin:4rem auto;padding:1.5rem;font-family:system-ui,sans-serif;">
+        <h1>AKFitness — Biomechanics &amp; Precision Training Lab</h1>
+        <p>
+          Train with precision using our interactive anatomical Muscle Lab, 7-day supercompensation Recovery Simulator, Mifflin-St Jeor &amp; Katch-McArdle Macro Engine, Workout Log, and drift-free HIIT Timer.
+        </p>
+      </main>
+    </div>
+    <noscript>
+      <div style="max-width:680px;margin:2rem auto;padding:1.25rem;border:1px solid #334155;border-radius:12px;font-family:system-ui,sans-serif;">
+        <strong>JavaScript is required for interactive labs.</strong>
+        <p>Enable JavaScript to use the AKFitness Muscle Lab, Recovery Curve Simulator, Macro Calculator, Workout Log, and Interval Timer.</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

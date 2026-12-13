@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Plus, RotateCw } from 'lucide-react';
+import { Check, Plus, RotateCw, X } from 'lucide-react';
 import {
   MUSCLE_GROUPS,
   MUSCLE_ORDER,
@@ -8,6 +8,7 @@ import {
   type MuscleKey,
   type SplitExercise,
 } from '../data/fitnessData';
+import { Button, SectionHeader } from './ui';
 
 interface MuscleLabProps {
   savedSplit: SplitExercise[];
@@ -28,6 +29,7 @@ export function MuscleLab({
   const topPriority = priorityMuscles?.[0] ?? 'chest';
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleKey>(topPriority);
   const [hoveredMuscle, setHoveredMuscle] = useState<MuscleKey | null>(null);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [view, setView] = useState<'front' | 'back'>(
     MUSCLE_GROUPS[topPriority].primaryView
   );
@@ -40,14 +42,30 @@ export function MuscleLab({
     }
   }, [priorityMuscles]);
 
+  useEffect(() => {
+    if (!mobileSheetOpen) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileSheetOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileSheetOpen]);
+
   const activeInfo = MUSCLE_GROUPS[selectedMuscle];
   const isPriorityFocus = priorityMuscles?.includes(selectedMuscle) ?? false;
 
-  const handleSelectMuscle = (key: MuscleKey, autoFlip: boolean) => {
+  const handleSelectMuscle = (
+    key: MuscleKey,
+    autoFlip: boolean,
+    openMobileSheet = false
+  ) => {
     setSelectedMuscle(key);
     const targetView = MUSCLE_GROUPS[key].primaryView;
     if (autoFlip && !MUSCLE_GROUPS[key].anchor[view]) {
       setView(targetView);
+    }
+    if (openMobileSheet && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileSheetOpen(true);
     }
   };
 
@@ -55,13 +73,31 @@ export function MuscleLab({
     const isSelected = selectedMuscle === key;
     const isHovered = hoveredMuscle === key;
     if (isSelected) {
-      return 'fill-[#65A30D] dark:fill-[#B8F500] stroke-[#365314] dark:stroke-[#E5FF7A] cursor-pointer transition-colors duration-200';
+      return 'fill-[#3F6212] dark:fill-[#B8F500] stroke-[#1A2E05] dark:stroke-[#E5FF7A] cursor-pointer transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-[var(--akf-focus-ring)]';
     }
     if (isHovered) {
-      return 'fill-[#0284C7]/65 dark:fill-[#38BDF8]/65 stroke-[#0284C7] dark:stroke-[#38BDF8] cursor-pointer transition-colors duration-200';
+      return 'fill-[#0284C7]/65 dark:fill-[#38BDF8]/65 stroke-[#0284C7] dark:stroke-[#38BDF8] cursor-pointer transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-[var(--akf-focus-ring)]';
     }
-    return 'fill-slate-300/80 dark:fill-slate-800 stroke-slate-400/80 dark:stroke-slate-600 cursor-pointer transition-colors duration-200';
+    return 'fill-slate-300/80 dark:fill-slate-800 stroke-slate-400/80 dark:stroke-slate-600 cursor-pointer transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-[var(--akf-focus-ring)]';
   };
+
+  const muscleSvgProps = (key: MuscleKey) => ({
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-label': `Inspect ${MUSCLE_GROUPS[key].name} (${MUSCLE_GROUPS[key].category})`,
+    'aria-pressed': selectedMuscle === key,
+    onClick: () => handleSelectMuscle(key, false, true),
+    onKeyDown: (e: KeyboardEvent<SVGGElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleSelectMuscle(key, false, true);
+      }
+    },
+    onMouseEnter: () => setHoveredMuscle(key),
+    onMouseLeave: () => setHoveredMuscle(null),
+    className: muscleClass(key),
+    strokeWidth: '1.3',
+  });
 
   const activeAnchor = activeInfo.anchor[view];
 
@@ -92,30 +128,19 @@ export function MuscleLab({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-          <div className="max-w-2xl">
-            <p className="text-xs font-medium text-[#4D7C0F] dark:text-[#B8F500] mb-2">
-              01. Anatomical Biomechanics Map
-            </p>
-            <h2 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
-              Explore every muscle group and force curve
-            </h2>
-            <p className="mt-3 text-base text-slate-600 dark:text-slate-400">
-              Select any region on the anterior or posterior scan to inspect torque curves, recovery windows, and add evidence-based movements to your split.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenSplit}
-            className="self-start md:self-auto inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#11161F] text-slate-900 dark:text-slate-100 hover:border-[#4D7C0F] dark:hover:border-[#B8F500] transition-colors whitespace-nowrap shrink-0"
-          >
-            <span>Today&apos;s Split</span>
-            <span className="font-mono text-xs tabular-nums text-[#4D7C0F] dark:text-[#B8F500] font-semibold">
-              {savedSplit.length} {savedSplit.length === 1 ? 'movement' : 'movements'}
-            </span>
-          </button>
-        </div>
+        <SectionHeader
+          kicker="01. Anatomical Biomechanics Map"
+          title="Explore every muscle group and force curve"
+          subtitle="Tap any front or back muscle to inspect torque curves, recovery windows, and add movements to your split."
+          action={
+            <Button variant="secondary" size="md" onClick={onOpenSplit}>
+              <span>Today&apos;s Split</span>
+              <span className="font-mono text-xs tabular-nums text-[var(--akf-accent-text)] font-semibold">
+                {savedSplit.length} {savedSplit.length === 1 ? 'movement' : 'movements'}
+              </span>
+            </Button>
+          }
+        />
 
         {/* Two-Zone Sandbox Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
@@ -191,49 +216,25 @@ export function MuscleLab({
                     {view === 'front' ? (
                       <>
                         {/* Shoulders / Deltoids */}
-                        <g
-                          onClick={() => handleSelectMuscle('shoulders', false)}
-                          onMouseEnter={() => setHoveredMuscle('shoulders')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('shoulders')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('shoulders')}>
                           <path d="M114 98 c-16 3 -25 14 -27 31 c6 9 16 13 26 10 c4 -14 5 -27 1 -41 z" />
                           <path d="M206 98 c16 3 25 14 27 31 c-6 9 -16 13 -26 10 c-4 -14 -5 -27 -1 -41 z" />
                         </g>
 
                         {/* Chest / Pectorals */}
-                        <g
-                          onClick={() => handleSelectMuscle('chest', false)}
-                          onMouseEnter={() => setHoveredMuscle('chest')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('chest')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('chest')}>
                           <path d="M118 104 c14 -3 28 -2 39 5 v40 c-13 6 -30 4 -40 -6 c-3 -13 -2 -26 1 -39 z" />
                           <path d="M202 104 c-14 -3 -28 -2 -39 5 v40 c13 6 30 4 40 -6 c3 -13 2 -26 -1 -39 z" />
                         </g>
 
                         {/* Biceps */}
-                        <g
-                          onClick={() => handleSelectMuscle('biceps', false)}
-                          onMouseEnter={() => setHoveredMuscle('biceps')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('biceps')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('biceps')}>
                           <path d="M88 136 c10 2 18 0 22 -4 l-5 56 c-7 7 -17 6 -23 -2 z" />
                           <path d="M232 136 c-10 2 -18 0 -22 -4 l5 56 c7 7 17 6 23 -2 z" />
                         </g>
 
                         {/* Core / Abs & Obliques */}
-                        <g
-                          onClick={() => handleSelectMuscle('core', false)}
-                          onMouseEnter={() => setHoveredMuscle('core')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('core')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('core')}>
                           <rect x="139" y="158" width="18" height="21" rx="5" />
                           <rect x="163" y="158" width="18" height="21" rx="5" />
                           <rect x="140" y="184" width="17" height="21" rx="5" />
@@ -245,25 +246,13 @@ export function MuscleLab({
                         </g>
 
                         {/* Quads */}
-                        <g
-                          onClick={() => handleSelectMuscle('quads', false)}
-                          onMouseEnter={() => setHoveredMuscle('quads')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('quads')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('quads')}>
                           <path d="M121 256 c14 -4 26 -3 35 4 l-6 104 c-10 7 -22 6 -31 -3 c-4 -36 -3 -71 2 -105 z" />
                           <path d="M199 256 c-14 -4 -26 -3 -35 4 l6 104 c10 7 22 6 31 -3 c4 -36 3 -71 -2 -105 z" />
                         </g>
 
                         {/* Calves Anterior */}
-                        <g
-                          onClick={() => handleSelectMuscle('calves', false)}
-                          onMouseEnter={() => setHoveredMuscle('calves')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('calves')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('calves')}>
                           <path d="M121 386 c11 -4 21 -3 28 3 l-5 72 c-7 6 -15 5 -22 -2 c-4 -24 -4 -49 -1 -73 z" />
                           <path d="M199 386 c-11 -4 -21 -3 -28 3 l5 72 c7 6 15 5 22 -2 c4 -24 4 -49 1 -73 z" />
                         </g>
@@ -271,72 +260,36 @@ export function MuscleLab({
                     ) : (
                       <>
                         {/* Rear Delts */}
-                        <g
-                          onClick={() => handleSelectMuscle('shoulders', false)}
-                          onMouseEnter={() => setHoveredMuscle('shoulders')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('shoulders')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('shoulders')}>
                           <path d="M114 98 c-16 3 -25 14 -27 31 c6 9 16 13 26 10 c4 -14 5 -27 1 -41 z" />
                           <path d="M206 98 c16 3 25 14 27 31 c-6 9 -16 13 -26 10 c-4 -14 -5 -27 -1 -41 z" />
                         </g>
 
                         {/* Back / Lats & Traps */}
-                        <g
-                          onClick={() => handleSelectMuscle('back', false)}
-                          onMouseEnter={() => setHoveredMuscle('back')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('back')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('back')}>
                           <path d="M145 86 l15 10 l15 -10 l28 24 c-3 36 -10 74 -24 106 h-38 c-14 -32 -21 -70 -24 -106 z" />
                         </g>
 
                         {/* Triceps */}
-                        <g
-                          onClick={() => handleSelectMuscle('triceps', false)}
-                          onMouseEnter={() => setHoveredMuscle('triceps')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('triceps')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('triceps')}>
                           <path d="M88 136 c10 2 18 0 22 -4 l-5 58 c-7 7 -17 6 -23 -2 z" />
                           <path d="M232 136 c-10 2 -18 0 -22 -4 l5 58 c7 7 17 6 23 -2 z" />
                         </g>
 
                         {/* Glutes */}
-                        <g
-                          onClick={() => handleSelectMuscle('glutes', false)}
-                          onMouseEnter={() => setHoveredMuscle('glutes')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('glutes')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('glutes')}>
                           <path d="M122 228 c12 -6 26 -6 35 2 v46 c-13 9 -29 7 -38 -6 c-3 -14 -2 -29 3 -42 z" />
                           <path d="M198 228 c-12 -6 -26 -6 -35 2 v46 c13 9 29 7 38 -6 c3 -14 2 -29 -3 -42 z" />
                         </g>
 
                         {/* Hamstrings */}
-                        <g
-                          onClick={() => handleSelectMuscle('hamstrings', false)}
-                          onMouseEnter={() => setHoveredMuscle('hamstrings')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('hamstrings')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('hamstrings')}>
                           <path d="M122 284 c12 3 24 3 34 -2 l-6 84 c-9 6 -20 5 -29 -3 c-3 -27 -2 -53 1 -79 z" />
                           <path d="M198 284 c-12 3 -24 3 -34 -2 l6 84 c9 6 20 5 29 -3 c3 -27 2 -53 -1 -79 z" />
                         </g>
 
                         {/* Calves Posterior */}
-                        <g
-                          onClick={() => handleSelectMuscle('calves', false)}
-                          onMouseEnter={() => setHoveredMuscle('calves')}
-                          onMouseLeave={() => setHoveredMuscle(null)}
-                          className={muscleClass('calves')}
-                          strokeWidth="1.3"
-                        >
+                        <g {...muscleSvgProps('calves')}>
                           <path d="M121 384 c12 -6 22 -5 29 4 l-6 74 c-8 7 -16 6 -23 -2 c-4 -25 -4 -50 0 -76 z" />
                           <path d="M199 384 c-12 -6 -22 -5 -29 4 l6 74 c8 7 16 6 23 -2 c4 -25 4 -50 0 -76 z" />
                         </g>
@@ -374,20 +327,30 @@ export function MuscleLab({
               </AnimatePresence>
             </div>
 
-            {/* Interactive Zone Selector Buttons (Mobile-friendly & fast keyboard nav) */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-              <div className="flex flex-wrap gap-1.5">
+            {/* Accessible Text-List Zone Selector (Keyboard & Screen-Reader Alternative) */}
+            <div className="pt-4 border-t border-[var(--akf-border)] space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-mono text-[var(--akf-text-muted)]">
+                <span>ALL 10 MUSCLE ZONES (TEXT LIST)</span>
+                <span className="lg:hidden">Tap any zone for details</span>
+              </div>
+              <div
+                role="listbox"
+                aria-label="Select muscle group"
+                className="flex flex-wrap gap-1.5"
+              >
                 {MUSCLE_ORDER.map((key) => {
                   const isActive = key === selectedMuscle;
                   return (
                     <button
                       key={key}
                       type="button"
-                      onClick={() => handleSelectMuscle(key, true)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                      role="option"
+                      aria-selected={isActive}
+                      onClick={() => handleSelectMuscle(key, true, true)}
+                      className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-[var(--akf-radius-sm)] transition-colors whitespace-nowrap cursor-pointer ${
                         isActive
-                          ? 'bg-[#B8F500] text-slate-950 font-semibold'
-                          : 'bg-slate-100 dark:bg-[#090C11] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          ? 'bg-[var(--akf-accent)] text-[var(--akf-accent-ink)] font-semibold'
+                          : 'bg-[var(--akf-surface-muted)] text-[var(--akf-text-muted)] hover:text-[var(--akf-text)]'
                       }`}
                     >
                       {MUSCLE_GROUPS[key].shortLabel}
@@ -527,7 +490,7 @@ export function MuscleLab({
                       {
                         label: 'Primary Fiber Activation',
                         val: activeInfo.metrics.primaryRecruitment,
-                        barClass: 'bg-[#65A30D] dark:bg-[#B8F500]',
+                        barClass: 'bg-[#3F6212] dark:bg-[#B8F500]',
                       },
                       {
                         label: 'Synergist Load Transfer',
@@ -628,6 +591,104 @@ export function MuscleLab({
           </div>
         </div>
       </div>
+
+      {/* Mobile Bottom Sheet for quick muscle inspection without scrolling */}
+      <AnimatePresence>
+        {mobileSheetOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-muscle-sheet-title"
+            className="lg:hidden fixed inset-0 z-50 flex items-end bg-slate-950/65 backdrop-blur-xs"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setMobileSheetOpen(false);
+            }}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-h-[82vh] overflow-y-auto rounded-t-2xl bg-[var(--akf-surface)] border-t border-[var(--akf-border)] p-5 pb-8 shadow-2xl space-y-4"
+            >
+              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="font-mono text-[11px] font-semibold text-[var(--akf-accent-text)]">
+                    {activeInfo.category} · Recovery {activeInfo.recoveryHours}
+                  </div>
+                  <h3
+                    id="mobile-muscle-sheet-title"
+                    className="font-display text-2xl font-bold text-[var(--akf-text)] mt-0.5"
+                  >
+                    {activeInfo.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetOpen(false)}
+                  aria-label="Close muscle details"
+                  className="w-10 h-10 inline-flex items-center justify-center rounded-xl border border-[var(--akf-border)] text-[var(--akf-text-muted)]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <p className="text-xs text-[var(--akf-text-muted)] leading-relaxed">
+                {activeInfo.forceCurve.biomechanicsNote}
+              </p>
+
+              <div className="space-y-2.5">
+                {activeInfo.exercises.map((ex) => {
+                  const isAdded = savedSplit.some((item) => item.name === ex.name);
+                  return (
+                    <div
+                      key={ex.id}
+                      className="rounded-xl border border-[var(--akf-border)] bg-[var(--akf-surface-muted)] p-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[var(--akf-text)] truncate">
+                          {ex.name}
+                        </div>
+                        <div className="font-mono text-xs text-[var(--akf-text-muted)] mt-0.5">
+                          {ex.setsReps} · Rest {ex.restSeconds}s
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onToggleExercise(ex)}
+                        className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${
+                          isAdded
+                            ? 'bg-[var(--akf-accent)] text-[var(--akf-accent-ink)]'
+                            : 'border border-[var(--akf-border-strong)] bg-[var(--akf-surface)] text-[var(--akf-text)]'
+                        }`}
+                      >
+                        {isAdded ? 'In Split' : '+ Add'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <Button
+                variant="primary"
+                size="md"
+                fullWidth
+                onClick={() => {
+                  setMobileSheetOpen(false);
+                  onOpenSplit();
+                }}
+              >
+                <span>Open Today&apos;s Split ({savedSplit.length})</span>
+              </Button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

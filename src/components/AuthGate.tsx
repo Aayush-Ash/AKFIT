@@ -27,21 +27,21 @@ import {
   EyeOff,
   Loader2,
   Mail,
-  Moon,
   Phone,
   ShieldCheck,
-  Sun,
+  X,
 } from 'lucide-react';
 import { auth, FIREBASE_PROJECT_ID, googleProvider } from '../lib/firebase';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 type AuthTab = 'email' | 'phone';
 type EmailMode = 'signin' | 'signup';
 
 interface AuthGateProps {
-  theme: 'dark' | 'light';
-  onToggleTheme: () => void;
+  isOpen: boolean;
+  contextReason?: string | null;
+  onClose: () => void;
   onAuthenticated: (user: User) => void;
-  onContinueAsGuest: () => void;
 }
 
 const COUNTRY_CODES = [
@@ -68,22 +68,32 @@ function formatFirebaseAuthError(err: unknown): {
       return { message: 'Sign-in window was closed before completing.' };
     case 'auth/popup-blocked':
       return {
-        message: 'Your browser blocked the sign-in popup. Allow popups for this site and try again.',
+        message:
+          'Your browser blocked the sign-in popup. Allow popups for this site and try again.',
       };
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return { message: 'Invalid email or password. Double-check your credentials or create an account.' };
+      return {
+        message:
+          'Invalid email or password. Double-check your credentials or create an account.',
+      };
     case 'auth/email-already-in-use':
-      return { message: 'An account with this email already exists. Try signing in instead.' };
+      return {
+        message: 'An account with this email already exists. Try signing in instead.',
+      };
     case 'auth/weak-password':
       return { message: 'Password must be at least 6 characters long.' };
     case 'auth/invalid-email':
       return { message: 'Please enter a valid email address.' };
     case 'auth/invalid-phone-number':
-      return { message: 'Enter a valid phone number with country code (e.g. +91 9876543210).' };
+      return {
+        message: 'Enter a valid phone number with country code (e.g. +91 9876543210).',
+      };
     case 'auth/invalid-verification-code':
-      return { message: 'That 6-digit OTP code is incorrect. Please check the SMS and try again.' };
+      return {
+        message: 'That 6-digit OTP code is incorrect. Please check the SMS and try again.',
+      };
     case 'auth/code-expired':
       return { message: 'This OTP code has expired. Request a fresh code below.' };
     case 'auth/too-many-requests':
@@ -95,17 +105,20 @@ function formatFirebaseAuthError(err: unknown): {
       };
     case 'auth/billing-not-enabled':
       return {
-        message: 'SMS OTP requires Phone Auth enabled (or a Firebase test phone number configured) in Firebase Console.',
+        message:
+          'SMS OTP requires Phone Auth enabled (or a Firebase test phone number configured) in Firebase Console.',
         setupHint: `Add a test phone number in Firebase Console → Project ${FIREBASE_PROJECT_ID} → Authentication → Sign-in method → Phone, or use Google Sign-In.`,
       };
     case 'auth/captcha-check-failed':
     case 'auth/invalid-app-credential':
       return {
         message: 'Phone verification check could not complete on this domain.',
-        setupHint: `Make sure this domain is listed under Firebase Console → Authentication → Settings → Authorized domains, and Phone provider is enabled.`,
+        setupHint:
+          'Make sure this domain is listed under Firebase Console → Authentication → Settings → Authorized domains, and Phone provider is enabled.',
       };
     default: {
-      const raw = err instanceof Error ? err.message : 'Authentication failed. Please try again.';
+      const raw =
+        err instanceof Error ? err.message : 'Authentication failed. Please try again.';
       return { message: raw.replace(/^Firebase:\s*/i, '') };
     }
   }
@@ -135,10 +148,10 @@ function GoogleIcon() {
 }
 
 export function AuthGate({
-  theme,
-  onToggleTheme,
+  isOpen,
+  contextReason,
+  onClose,
   onAuthenticated,
-  onContinueAsGuest,
 }: AuthGateProps) {
   const [activeTab, setActiveTab] = useState<AuthTab>('phone');
   const [emailMode, setEmailMode] = useState<EmailMode>('signin');
@@ -168,13 +181,23 @@ export function AuthGate({
     setupHint?: string;
   } | null>(null);
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
-  const [imgFailed, setImgFailed] = useState(false);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
 
-  // Clean up RecaptchaVerifier on unmount
+  useFocusTrap(isOpen, dialogRef, onClose);
+
+  // Clean up RecaptchaVerifier when modal closes or unmounts
   useEffect(() => {
+    if (!isOpen && recaptchaRef.current) {
+      try {
+        recaptchaRef.current.clear();
+      } catch {
+        // Ignore cleanup errors
+      }
+      recaptchaRef.current = null;
+    }
     return () => {
       if (recaptchaRef.current) {
         try {
@@ -185,7 +208,9 @@ export function AuthGate({
         recaptchaRef.current = null;
       }
     };
-  }, []);
+  }, [isOpen]);
+
+  // Escape & Tab focus trapping handled via useFocusTrap above
 
   // Resend OTP countdown timer
   useEffect(() => {
@@ -209,6 +234,7 @@ export function AuthGate({
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       onAuthenticated(cred.user);
+      onClose();
     } catch (err) {
       setErrorState(formatFirebaseAuthError(err));
     } finally {
@@ -240,15 +266,16 @@ export function AuthGate({
           await sendEmailVerification(cred.user);
           setPendingEmailUser(cred.user);
           setInfoNotice(
-            `Verification link sent to ${cleanEmail}. Check your inbox to verify your account.`
+            `Verification link sent to ${cleanEmail}. Check your inbox to enable cloud sync.`
           );
         } catch {
-          // If verification email fails to send, still allow proceeding
           onAuthenticated(cred.user);
+          onClose();
         }
       } else {
         const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
         onAuthenticated(cred.user);
+        onClose();
       }
     } catch (err) {
       setErrorState(formatFirebaseAuthError(err));
@@ -266,6 +293,7 @@ export function AuthGate({
       const refreshed = auth.currentUser ?? pendingEmailUser;
       if (refreshed.emailVerified) {
         onAuthenticated(refreshed);
+        onClose();
       } else {
         setInfoNotice(
           'Email not verified yet — click the link in your inbox, or continue now and verify later.'
@@ -282,7 +310,9 @@ export function AuthGate({
     clearAlerts();
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      setErrorState({ message: 'Enter your email address first to receive a password reset link.' });
+      setErrorState({
+        message: 'Enter your email address first to receive a password reset link.',
+      });
       return;
     }
     setLoadingMethod('email');
@@ -406,6 +436,7 @@ export function AuthGate({
     try {
       const cred = await confirmationResult.confirm(code);
       onAuthenticated(cred.user);
+      onClose();
     } catch (err) {
       setErrorState(formatFirebaseAuthError(err));
     } finally {
@@ -417,148 +448,54 @@ export function AuthGate({
   const isOtpReady = otpDigits.every((d) => d.length === 1);
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] text-slate-900 dark:bg-[#090C11] dark:text-slate-100 grid grid-cols-1 lg:grid-cols-12">
-      {/* Hidden container for Firebase Invisible reCAPTCHA */}
-      <div id="akf-recaptcha-container" className="hidden" />
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-modal-heading"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          {/* Hidden container for Firebase Invisible reCAPTCHA */}
+          <div id="akf-recaptcha-container" className="hidden" />
 
-      {/* LEFT EDITORIAL ATHLETIC STAGE (Desktop) */}
-      <div className="hidden lg:flex lg:col-span-5 relative flex-col justify-between p-10 overflow-hidden bg-[#0A0E14] text-white border-r border-slate-800/80">
-        {/* Background Editorial Barbell Photography + Contrast Scrim */}
-        {!imgFailed && (
-          <img
-            src="/src/assets/images/split_strength_barbell_1796926107500.jpg"
-            alt="Olympic barbell resting on an architectural strength platform"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover opacity-35"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#090C11] via-[#090C11]/75 to-[#090C11]/55" />
-
-        {/* Wordmark */}
-        <div className="relative z-10">
-          <span className="font-display text-3xl font-bold tracking-tight text-white">
-            AK<span className="text-[#B8F500]">Fitness</span>
-          </span>
-        </div>
-
-        {/* Center Geometric Matrix Preview */}
-        <div className="relative z-10 my-auto py-8">
-          <p className="font-mono text-xs text-[#B8F500] mb-3">
-            Athlete Performance Account
-          </p>
-          <h1 className="font-display text-5xl xl:text-6xl font-bold leading-[0.98] tracking-tight text-balance">
-            One account. Every lift, wave, and split synced.
-          </h1>
-          <p className="mt-4 text-sm text-slate-300 leading-relaxed max-w-md">
-            Sign in with Google, Email, or Phone OTP to unlock your personalized 6-axis strength diagnostic and keep your baseline matrix synced across sessions.
-          </p>
-
-          {/* Animated Minimalist SVG Performance Wave */}
-          <div className="mt-8 pt-6 border-t border-white/10">
-            <svg
-              viewBox="0 0 360 76"
-              className="w-full max-w-sm h-auto block"
-              aria-hidden="true"
-            >
-              <line
-                x1="0"
-                y1="44"
-                x2="360"
-                y2="44"
-                stroke="rgba(255,255,255,0.18)"
-                strokeDasharray="4 4"
-              />
-              <motion.path
-                d="M 4 44 C 36 44, 54 66, 86 64 C 122 62, 166 12, 224 14 C 276 16, 314 38, 356 38"
-                fill="none"
-                stroke="#B8F500"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                initial={{ pathLength: 0 }}
-                animate={{ pathLength: 1 }}
-                transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
-              />
-              <circle cx="86" cy="64" r="4" fill="#FB7185" />
-              <circle cx="224" cy="14" r="5" fill="#B8F500" />
-              <text
-                x="224"
-                y="6"
-                textAnchor="middle"
-                fill="#B8F500"
-                fontSize="9"
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                SUPERCOMPENSATION
-              </text>
-            </svg>
-          </div>
-        </div>
-
-        {/* Numbered Value Points */}
-        <div className="relative z-10 grid grid-cols-3 gap-4 pt-6 border-t border-white/10 text-xs">
-          <div>
-            <div className="font-mono text-[#B8F500] font-semibold">01</div>
-            <div className="text-slate-300 mt-0.5">Strength Matrix</div>
-          </div>
-          <div>
-            <div className="font-mono text-[#B8F500] font-semibold">02</div>
-            <div className="text-slate-300 mt-0.5">Anatomy Lab</div>
-          </div>
-          <div>
-            <div className="font-mono text-[#B8F500] font-semibold">03</div>
-            <div className="text-slate-300 mt-0.5">Cloud Sync</div>
-          </div>
-        </div>
-      </div>
-
-      {/* RIGHT INTERACTIVE LOGIN WORKSPACE */}
-      <div className="lg:col-span-7 flex flex-col justify-between p-5 sm:p-8 lg:p-12">
-        {/* Top Utility Row */}
-        <div className="w-full max-w-md mx-auto flex items-center justify-between gap-4">
-          <span className="lg:hidden font-display text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
-            AK<span className="text-[#4D7C0F] dark:text-[#B8F500]">Fitness</span>
-          </span>
-          <span className="hidden lg:inline text-xs text-slate-500 dark:text-slate-400">
-            Secure Authentication
-          </span>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-              className="w-9 h-9 inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={onContinueAsGuest}
-              className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white whitespace-nowrap px-2 py-1.5"
-            >
-              Continue as Guest
-            </button>
-          </div>
-        </div>
-
-        {/* Center Auth Card */}
-        <div className="w-full max-w-md mx-auto my-auto py-8">
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="rounded-2xl bg-white dark:bg-[#11161F] border border-slate-200 dark:border-slate-800/90 p-6 sm:p-8"
+            ref={dialogRef}
+            tabIndex={-1}
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="w-full max-w-md my-auto rounded-2xl bg-white dark:bg-[#11161F] border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-2xl"
           >
             {/* Pending Email Verification State */}
             {pendingEmailUser ? (
               <div className="space-y-5">
-                <div className="w-11 h-11 rounded-xl bg-[#B8F500]/15 text-[#4D7C0F] dark:text-[#B8F500] flex items-center justify-center">
-                  <CheckCircle2 className="w-6 h-6" />
+                <div className="flex items-start justify-between gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-[#B8F500]/15 text-[#4D7C0F] dark:text-[#B8F500] flex items-center justify-center">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close sign in dialog"
+                    className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
                 <div>
-                  <h2 className="font-display text-3xl font-bold text-slate-950 dark:text-white">
+                  <h2
+                    id="auth-modal-heading"
+                    className="font-display text-3xl font-bold text-slate-950 dark:text-white"
+                  >
                     Verify your email
                   </h2>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
@@ -566,7 +503,7 @@ export function AuthGate({
                     <strong className="text-slate-900 dark:text-white">
                       {pendingEmailUser.email}
                     </strong>
-                    . Open the link in your inbox, then continue to your strength test.
+                    . Open the link to enable cloud backup across devices.
                   </p>
                 </div>
 
@@ -576,7 +513,7 @@ export function AuthGate({
                   </p>
                 )}
 
-                <div className="space-y-2.5 pt-2">
+                <div className="space-y-2.5 pt-1">
                   <button
                     type="button"
                     onClick={handleCheckEmailVerified}
@@ -591,22 +528,39 @@ export function AuthGate({
 
                   <button
                     type="button"
-                    onClick={() => onAuthenticated(pendingEmailUser)}
+                    onClick={() => {
+                      onAuthenticated(pendingEmailUser);
+                      onClose();
+                    }}
                     className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:border-slate-400"
                   >
-                    Continue to Strength Test Now
+                    Continue for now
                   </button>
                 </div>
               </div>
             ) : (
               <>
-                <div>
-                  <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white">
-                    Sign in to AKFitness
-                  </h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                    Access your strength matrix, recovery curves, and saved split.
-                  </p>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2
+                      id="auth-modal-heading"
+                      className="font-display text-3xl font-bold tracking-tight text-slate-950 dark:text-white"
+                    >
+                      Sign in to AKFitness
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
+                      {contextReason ||
+                        'Sync your Strength Matrix and Today\u2019s Split across devices.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close sign in dialog"
+                    className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
 
                 {/* Primary One-Click Google Sign-In */}
@@ -614,7 +568,7 @@ export function AuthGate({
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={loadingMethod !== null}
-                  className="mt-6 w-full inline-flex items-center justify-center gap-3 min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 hover:opacity-92 font-semibold text-sm transition-opacity disabled:opacity-60"
+                  className="mt-5 w-full inline-flex items-center justify-center gap-3 min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 hover:opacity-92 font-semibold text-sm transition-opacity disabled:opacity-60"
                 >
                   {loadingMethod === 'google' ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -625,7 +579,7 @@ export function AuthGate({
                 </button>
 
                 {/* Hairline Divider */}
-                <div className="relative my-6 flex items-center">
+                <div className="relative my-5 flex items-center">
                   <div className="flex-1 border-t border-slate-200 dark:border-slate-800" />
                   <span className="px-3 text-xs text-slate-500 dark:text-slate-400">
                     or use phone OTP / email
@@ -665,7 +619,7 @@ export function AuthGate({
                       >
                         {active && (
                           <motion.span
-                            layoutId="auth-tab-bg"
+                            layoutId="auth-modal-tab-bg"
                             transition={{ type: 'spring', stiffness: 480, damping: 36 }}
                             className="absolute inset-0 rounded-lg bg-[#B8F500]"
                           />
@@ -715,7 +669,6 @@ export function AuthGate({
                       className="mt-5"
                     >
                       {!confirmationResult ? (
-                        /* PHONE INPUT STEP */
                         <form onSubmit={handleSendOtp} className="space-y-4">
                           <div>
                             <label
@@ -769,7 +722,6 @@ export function AuthGate({
                           </button>
                         </form>
                       ) : (
-                        /* 6-DIGIT OTP VERIFICATION STEP */
                         <form onSubmit={handleVerifyOtp} className="space-y-5">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
@@ -795,15 +747,11 @@ export function AuthGate({
                             </button>
                           </div>
 
-                          {/* 6 Individual OTP Digit Inputs */}
                           <div>
                             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
                               Enter 6-Digit Verification Code
                             </label>
-                            <div
-                              className="grid grid-cols-6 gap-2"
-                              onPaste={handleOtpPaste}
-                            >
+                            <div className="grid grid-cols-6 gap-2" onPaste={handleOtpPaste}>
                               {otpDigits.map((digit, idx) => (
                                 <input
                                   key={idx}
@@ -818,7 +766,7 @@ export function AuthGate({
                                   value={digit}
                                   onChange={(e) => handleOtpChange(idx, e.target.value)}
                                   onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                                  className="w-full h-12 sm:h-13 text-center rounded-xl bg-slate-50 dark:bg-[#090C11] border border-slate-300 dark:border-slate-700 font-mono text-xl font-semibold tabular-nums text-slate-950 dark:text-white focus:outline-none focus:border-[#4D7C0F] dark:focus:border-[#B8F500] focus:ring-2 focus:ring-[#B8F500]/25 transition-all"
+                                  className="w-full h-12 text-center rounded-xl bg-slate-50 dark:bg-[#090C11] border border-slate-300 dark:border-slate-700 font-mono text-xl font-semibold tabular-nums text-slate-950 dark:text-white focus:outline-none focus:border-[#4D7C0F] dark:focus:border-[#B8F500] focus:ring-2 focus:ring-[#B8F500]/25 transition-all"
                                 />
                               ))}
                             </div>
@@ -859,7 +807,6 @@ export function AuthGate({
                       )}
                     </motion.div>
                   ) : (
-                    /* EMAIL + PASSWORD TAB */
                     <motion.form
                       key="email-form"
                       initial={{ opacity: 0, y: 8 }}
@@ -882,7 +829,7 @@ export function AuthGate({
                             type="text"
                             autoComplete="name"
                             maxLength={80}
-                            placeholder="Aayush Kashyap"
+                            placeholder="Your name"
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
                             className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#090C11] border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#4D7C0F] dark:focus:border-[#B8F500]"
@@ -1009,16 +956,22 @@ export function AuthGate({
                     </motion.form>
                   )}
                 </AnimatePresence>
+
+                <p className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 text-center text-[11px] text-slate-500 dark:text-slate-400">
+                  Prefer to browse without an account?{' '}
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="font-semibold text-slate-700 dark:text-slate-300 hover:underline"
+                  >
+                    Continue as guest
+                  </button>
+                </p>
               </>
             )}
           </motion.div>
-        </div>
-
-        {/* Quiet Bottom Note */}
-        <div className="w-full max-w-md mx-auto text-center text-[11px] text-slate-500 dark:text-slate-400">
-          Your strength assessment and saved workout split stay private to your account.
-        </div>
-      </div>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

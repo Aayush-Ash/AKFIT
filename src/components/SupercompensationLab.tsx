@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronUp, Compass, Pause, Play, RotateCcw } from 'lucide-react';
+import { SectionHeader } from './ui';
 
 type RecoveryQuality = 'short' | 'baseline' | 'optimal';
 
@@ -75,6 +76,7 @@ export function SupercompensationLab({
   const [recovery, setRecovery] = useState<RecoveryQuality>(initialRecovery);
   const [cursorDay, setCursorDay] = useState(2.8);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [showPlainGuide, setShowPlainGuide] = useState(false);
   const rafRef = useRef<number>(0);
 
   useEffect(() => {
@@ -213,26 +215,20 @@ export function SupercompensationLab({
       className="py-16 sm:py-24 border-t border-slate-200 dark:border-slate-800/80"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl mb-10">
-          <p className="text-xs font-medium text-[#4D7C0F] dark:text-[#B8F500] mb-2">
-            02. Fitness–Fatigue Impulse Model
-          </p>
-          <h2 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
-            Simulate your 7-day supercompensation wave
-          </h2>
-          <p className="mt-3 text-base text-slate-600 dark:text-slate-400">
-            Adjust session intensity (RPE) and sleep recovery to watch how acute fatigue and fitness adaptation interact—and pinpoint the exact window for your next session.
-          </p>
-        </div>
+        <SectionHeader
+          kicker="02. Fitness–Fatigue Impulse Model"
+          title="Simulate your 7-day supercompensation wave"
+          subtitle="Adjust session intensity (RPE) and sleep recovery to pinpoint your peak retrain window."
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           {/* Interactive Wave Stage */}
-          <div className="lg:col-span-8 flex flex-col justify-between rounded-2xl bg-white dark:bg-[#11161F] border border-slate-200 dark:border-slate-800/90 p-5 sm:p-7">
+          <div className="lg:col-span-8 flex flex-col justify-between rounded-[var(--akf-radius-lg)] bg-[var(--akf-surface)] border border-[var(--akf-border)] p-5 sm:p-7">
             {/* Legend & Playback Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-slate-300">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--akf-border)]">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--akf-text-secondary)]">
                 <span className="inline-flex items-center gap-2 font-medium">
-                  <span className="w-5 h-0.5 bg-[#65A30D] dark:bg-[#B8F500] rounded-full" />
+                  <span className="w-5 h-0.5 bg-[#3F6212] dark:bg-[#B8F500] rounded-full" />
                   Net Performance
                 </span>
                 <span className="inline-flex items-center gap-2">
@@ -249,7 +245,7 @@ export function SupercompensationLab({
                 <button
                   type="button"
                   onClick={handlePlayToggle}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#B8F500] text-slate-950 hover:bg-[#a7de00] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 text-xs font-semibold rounded-[var(--akf-radius-sm)] bg-[var(--akf-accent)] text-[var(--akf-accent-ink)] hover:bg-[var(--akf-accent-hover)] border border-[#4D7C0F]/30 dark:border-transparent transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                   <span>{isPlaying ? 'Pause' : 'Play 7-Day Cycle'}</span>
@@ -261,9 +257,9 @@ export function SupercompensationLab({
                     setCursorDay(0);
                   }}
                   aria-label="Reset timeline cursor to Day 0"
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500 transition-colors"
+                  className="inline-flex items-center justify-center w-11 h-11 rounded-[var(--akf-radius-sm)] border border-[var(--akf-border-strong)] text-[var(--akf-text-secondary)] hover:border-[var(--akf-accent-border)] transition-colors cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -365,7 +361,7 @@ export function SupercompensationLab({
                 <path
                   d={simulation.netPath}
                   fill="none"
-                  className="stroke-[#4D7C0F] dark:stroke-[#B8F500]"
+                  className="stroke-[#3F6212] dark:stroke-[#B8F500]"
                   strokeWidth="3.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -376,14 +372,14 @@ export function SupercompensationLab({
                   cx={simulation.peak.x}
                   cy={simulation.peak.y}
                   r="5.5"
-                  className="fill-[#4D7C0F] dark:fill-[#B8F500] stroke-white dark:stroke-[#11161F]"
+                  className="fill-[#3F6212] dark:fill-[#B8F500] stroke-white dark:stroke-[#11161F]"
                   strokeWidth="2"
                 />
                 <text
                   x={simulation.peak.x}
                   y={Math.max(24, simulation.peak.y - 14)}
                   textAnchor="middle"
-                  className="fill-[#4D7C0F] dark:fill-[#B8F500] font-mono text-[10.5px] font-semibold"
+                  className="fill-[#3F6212] dark:fill-[#B8F500] font-mono text-[10.5px] font-semibold"
                 >
                   Peak · {optimalRetrainHours}h
                 </text>
@@ -411,7 +407,7 @@ export function SupercompensationLab({
                   cx={cursorX}
                   cy={cursorY}
                   r="7"
-                  className="fill-slate-900 dark:fill-white stroke-[#B8F500]"
+                  className="fill-slate-900 dark:fill-white stroke-[#3F6212] dark:stroke-[#B8F500]"
                   strokeWidth="2.5"
                 />
 
@@ -420,23 +416,23 @@ export function SupercompensationLab({
                   <text
                     key={day}
                     x={dayToX(day)}
-                    y="302"
+                    y="304"
                     textAnchor="middle"
-                    className="fill-slate-500 dark:fill-slate-400 font-mono text-[10.5px]"
+                    className="fill-slate-600 dark:fill-slate-400 font-mono text-[11.5px] font-medium"
                   >
-                    Day {day}
+                    D{day}
                   </text>
                 ))}
               </svg>
             </div>
 
             {/* Interactive Day Timeline Scrubber */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="pt-4 border-t border-[var(--akf-border)] space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <label htmlFor="day-scrubber" className="font-medium text-slate-700 dark:text-slate-300">
+                <label htmlFor="day-scrubber" className="font-medium text-[var(--akf-text-secondary)]">
                   Inspect Timeline Day
                 </label>
-                <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
+                <span className="font-mono font-semibold tabular-nums text-[var(--akf-text)]">
                   Day {cursorDay.toFixed(1)} ({Math.round(cursorDay * 24)} hrs post-session)
                 </span>
               </div>
@@ -453,6 +449,24 @@ export function SupercompensationLab({
                 }}
                 className="akf-slider"
               />
+            </div>
+
+            {/* Plain-Language Guide Disclosure */}
+            <div className="mt-4 pt-3 border-t border-[var(--akf-border)]">
+              <button
+                type="button"
+                onClick={() => setShowPlainGuide((v) => !v)}
+                aria-expanded={showPlainGuide}
+                className="w-full min-h-[40px] flex items-center justify-between text-xs font-medium text-[var(--akf-text-secondary)] hover:text-[var(--akf-text)] cursor-pointer"
+              >
+                <span>What does this curve mean in plain English?</span>
+                {showPlainGuide ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+              {showPlainGuide && (
+                <p className="mt-1.5 text-xs text-[var(--akf-text-muted)] leading-relaxed">
+                  Hard training creates both lasting strength gains (blue) and temporary fatigue (red). Fatigue drops faster than fitness does—so once fatigue clears, your readiness briefly rises above your old baseline (the green peak). Retraining right around that peak builds strength fastest without burning out.
+                </p>
+              )}
             </div>
           </div>
 
@@ -515,15 +529,16 @@ export function SupercompensationLab({
                 </div>
               </div>
 
-              {/* Live Phase Diagnosis */}
-              <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Phase at Day {cursorDay.toFixed(1)}
+              {/* Actionable "What should I do today?" Takeaway */}
+              <div className="rounded-[var(--akf-radius-md)] border border-[var(--akf-accent-border)]/45 bg-[var(--akf-accent-soft)] p-3.5 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--akf-accent-text)]">
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>What should I do today? (Day {cursorDay.toFixed(1)})</span>
                 </div>
-                <div className={`text-base font-semibold ${phaseInfo.toneClass}`}>
+                <div className={`text-sm font-semibold ${phaseInfo.toneClass}`}>
                   {phaseInfo.status}
                 </div>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-[var(--akf-text-secondary)] leading-relaxed">
                   {phaseInfo.detail}
                 </p>
               </div>

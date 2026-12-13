@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -270,6 +270,14 @@ export function AssessmentGate({
     'Your Matrix',
   ];
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onSkip();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onSkip]);
+
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-slate-900 dark:bg-[#090C11] dark:text-slate-100 flex flex-col">
       {/* Minimal Top Bar */}
@@ -292,9 +300,9 @@ export function AssessmentGate({
             <button
               type="button"
               onClick={onSkip}
-              className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white whitespace-nowrap px-2 py-1.5"
+              className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white whitespace-nowrap px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
             >
-              Skip to Lab
+              Skip for now
             </button>
           </div>
         </div>

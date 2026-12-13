@@ -1,3 +1,7 @@
+import splitHypertrophyImg from '../assets/images/split-hypertrophy.webp';
+import splitStrengthImg from '../assets/images/split-strength.webp';
+import splitAthleticImg from '../assets/images/split-athletic.webp';
+
 export interface ExerciseItem {
   id: string;
   name: string;
@@ -647,7 +651,7 @@ export const SIGNATURE_SPLITS: SignatureSplit[] = [
     level: 'Intermediate',
     description:
       'High-frequency stretch-mediated hypertrophy architecture pairing compound presses with precision cable isolation across two weekly rotations.',
-    image: '/src/assets/images/split_hypertrophy_studio_1796926107562.jpg',
+    image: splitHypertrophyImg,
     imageAlt: 'Machined steel dumbbells and cable rack inside a minimalist concrete training studio',
     actionLabel: 'Load Push Session',
     exercises: [
@@ -698,7 +702,7 @@ export const SIGNATURE_SPLITS: SignatureSplit[] = [
     level: 'All Levels',
     description:
       'Balanced barbell strength foundations paired with high-leverage upper-back and arm accessories, leaving three dedicated days for neural recovery.',
-    image: '/src/assets/images/split_strength_barbell_1796926107500.jpg',
+    image: splitStrengthImg,
     imageAlt: 'Olympic barbell with matte calibrated plates on an oak and rubber lifting platform',
     actionLabel: 'Load Upper Power',
     exercises: [
@@ -749,7 +753,7 @@ export const SIGNATURE_SPLITS: SignatureSplit[] = [
     level: 'Performance',
     description:
       'Full-body force production built around squats, posterior-chain hinges, sled conditioning, and structured 40/20 metabolic intervals.',
-    image: '/src/assets/images/split_athletic_conditioning_1796926108525.jpg',
+    image: splitAthleticImg,
     imageAlt: 'Indoor sprint turf lane with weighted push sled and kettlebells in perspective',
     actionLabel: 'Load Conditioning Day',
     exercises: [

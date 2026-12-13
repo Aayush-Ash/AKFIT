@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { ArrowRight, ClipboardCheck, Share2 } from 'lucide-react';
 import { RADAR_AXES, RADAR_MODES, type RadarModeKey } from '../data/fitnessData';
 import type { AssessmentProfile } from '../utils/assessmentScoring';
+import { generateAssessmentShareCard } from '../utils/shareCardCanvas';
+import { Button, Card, Tabs } from './ui';
 
 type ActiveRadarTab = 'personal' | RadarModeKey;
 
 interface PerformanceRadarProps {
   profile: AssessmentProfile | null;
+  onStartAssessment?: () => void;
+  onNotify?: (msg: string) => void;
 }
 
 const CX = 150;
@@ -22,11 +26,16 @@ function polarPoint(index: number, total: number, radius: number) {
   };
 }
 
-export function PerformanceRadar({ profile }: PerformanceRadarProps) {
+export function PerformanceRadar({
+  profile,
+  onStartAssessment,
+  onNotify,
+}: PerformanceRadarProps) {
   const [mode, setMode] = useState<ActiveRadarTab>(
     profile ? 'personal' : 'hypertrophy'
   );
   const [hoveredAxis, setHoveredAxis] = useState<number | null>(null);
+  const [sharingCard, setSharingCard] = useState(false);
 
   const initialVals = profile
     ? [...profile.matrixValues]
@@ -53,10 +62,20 @@ export function PerformanceRadar({ profile }: PerformanceRadarProps) {
 
   useEffect(() => {
     const startValues = [...currentRef.current];
-    const duration = 380;
-    const startTime = performance.now();
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     cancelAnimationFrame(animRef.current);
+
+    if (prefersReduced) {
+      currentRef.current = targetValues;
+      setDisplayValues(targetValues);
+      return;
+    }
+
+    const duration = 380;
+    const startTime = performance.now();
 
     const step = (now: number) => {
       const elapsed = Math.min(1, (now - startTime) / duration);
@@ -126,64 +145,40 @@ export function PerformanceRadar({ profile }: PerformanceRadarProps) {
       }));
 
   return (
-    <div className="flex flex-col justify-between h-full rounded-2xl bg-white dark:bg-[#11161F] border border-slate-200 dark:border-slate-800/90 p-5 sm:p-7">
+    <Card padding="lg" className="flex flex-col justify-between h-full">
       {/* Header & Mode Selector */}
       <div>
-        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-[var(--akf-border)]">
           <div>
-            <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-[var(--akf-text)]">
               {mode === 'personal' && profile
                 ? `Your Athlete Matrix · ${profile.overallScore}/100`
                 : 'Adaptation Matrix'}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-[var(--akf-text-muted)] mt-0.5">
               {mode === 'personal' && profile
                 ? `Scored from your test · dashed outline shows ${activePreset.label} target`
-                : 'Compare target profiles across six physiological capacities'}
+                : 'Compare benchmark profiles across six training capacities'}
             </p>
           </div>
-          <span className="font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">
+          <span className="font-mono text-xs tabular-nums text-[var(--akf-text-secondary)]">
             {mode === 'personal' && profile
               ? profile.tierTitle
               : `Tempo ${activePreset.tempo}`}
           </span>
         </div>
 
-        {/* Interactive Segmented Control */}
-        <div
-          role="tablist"
-          aria-label="Matrix profiles"
-          className={`grid gap-1 p-1 mt-4 rounded-xl bg-slate-100 dark:bg-[#090C11] border border-slate-200/80 dark:border-slate-800 ${
+        {/* Standardized Interactive Tabs */}
+        <Tabs
+          options={tabs}
+          value={mode}
+          onChange={setMode}
+          ariaLabel="Matrix profiles"
+          layoutId="radar-mode-indicator"
+          className={`w-full mt-4 ${
             profile ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4'
           }`}
-        >
-          {tabs.map((tab) => {
-            const isSelected = tab.key === mode;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => setMode(tab.key)}
-                className={`relative px-2 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4D7C0F] dark:focus-visible:outline-[#B8F500] ${
-                  isSelected
-                    ? 'text-slate-950 dark:text-slate-950 font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                {isSelected && (
-                  <motion.span
-                    layoutId="radar-mode-indicator"
-                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                    className="absolute inset-0 rounded-lg bg-[#B8F500] shadow-xs"
-                  />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        />
       </div>
 
       {/* SVG Morphing Radar Diagram */}
@@ -223,7 +218,7 @@ export function PerformanceRadar({ profile }: PerformanceRadarProps) {
               key={tick}
               x={CX + 5}
               y={CY - (tick / 100) * RADIUS + 3}
-              className="fill-slate-400 dark:fill-slate-600 font-mono text-[8.5px]"
+              className="fill-slate-500 dark:fill-slate-500 font-mono text-[8.5px]"
             >
               {tick}
             </text>
@@ -251,7 +246,7 @@ export function PerformanceRadar({ profile }: PerformanceRadarProps) {
             <polygon
               points={goalOverlayPoints}
               fill="none"
-              className="stroke-[#0284C7]/65 dark:stroke-[#38BDF8]/60"
+              className="stroke-[#0284C7]/70 dark:stroke-[#38BDF8]/65"
               strokeWidth="1.5"
               strokeDasharray="5 4"
               strokeLinejoin="round"
@@ -262,7 +257,7 @@ export function PerformanceRadar({ profile }: PerformanceRadarProps) {
           <polygon
             points={polygonPoints}
             fill="url(#akfRadarFill)"
-            className="stroke-[#4D7C0F] dark:stroke-[#B8F500]"
+            className="stroke-[#3F6212] dark:stroke-[#B8F500]"
             strokeWidth="2.25"
             strokeLinejoin="round"
           />
@@ -292,7 +287,7 @@ export function PerformanceRadar({ profile }: PerformanceRadarProps) {
                   cx={pt.x}
                   cy={pt.y}
                   r={isHovered ? 6 : 4.2}
-                  className="fill-[#4D7C0F] dark:fill-[#B8F500] stroke-white dark:stroke-[#11161F] transition-all duration-150"
+                  className="fill-[#3F6212] dark:fill-[#B8F500] stroke-white dark:stroke-[#11161F] transition-all duration-150"
                   strokeWidth="2"
                 />
                 <text
@@ -312,7 +307,7 @@ export function PerformanceRadar({ profile }: PerformanceRadarProps) {
                   x={labelPt.x}
                   y={labelPt.y + 13}
                   textAnchor="middle"
-                  className="font-mono text-[10px] fill-[#4D7C0F] dark:fill-[#B8F500] font-semibold"
+                  className="font-mono text-[10px] fill-[#3F6212] dark:fill-[#B8F500] font-semibold"
                 >
                   {roundedVal}
                 </text>
@@ -322,62 +317,105 @@ export function PerformanceRadar({ profile }: PerformanceRadarProps) {
         </svg>
       </div>
 
-      {/* Concrete Training Prescription Footer */}
-      <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+      {/* Concrete Training Prescription Footer + Plain-Language Takeaway */}
+      <div className="pt-4 border-t border-[var(--akf-border)] space-y-3.5">
         {mode === 'personal' && profile ? (
           <>
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              {profile.tierSubtitle}
-            </p>
+            <div className="rounded-[var(--akf-radius-md)] bg-[var(--akf-accent-soft)] border border-[var(--akf-accent-border)]/40 px-3.5 py-2.5 text-xs text-[var(--akf-text-secondary)] leading-relaxed">
+              <strong className="font-mono text-[var(--akf-accent-text)] uppercase">
+                Today&apos;s focus:
+              </strong>{' '}
+              Prioritize <strong className="text-[var(--akf-text)]">{profile.weakestAxis.label}</strong> work early in the session at{' '}
+              <strong className="font-mono text-[var(--akf-text)]">RPE {profile.startingRpe.toFixed(1)}</strong> to close the gap toward your {activePreset.label} benchmark.
+            </div>
             <div className="grid grid-cols-3 gap-3 pt-1">
               <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Start RPE</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                <div className="text-xs text-[var(--akf-text-muted)]">Start RPE</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[var(--akf-text)] mt-0.5">
                   RPE {profile.startingRpe.toFixed(1)}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Strongest</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5 truncate">
+                <div className="text-xs text-[var(--akf-text-muted)]">Strongest</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[var(--akf-text)] mt-0.5 truncate">
                   {profile.strongestAxis.label}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Priority Gap</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-[#4D7C0F] dark:text-[#B8F500] mt-0.5 truncate">
+                <div className="text-xs text-[var(--akf-text-muted)]">Priority Gap</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[var(--akf-accent-text)] mt-0.5 truncate">
                   {profile.weakestAxis.label}
                 </div>
               </div>
             </div>
+            <div className="pt-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                fullWidth
+                disabled={sharingCard}
+                onClick={async () => {
+                  setSharingCard(true);
+                  try {
+                    const outcome = await generateAssessmentShareCard(profile);
+                    onNotify?.(
+                      outcome === 'shared'
+                        ? 'Shared your Strength Matrix card'
+                        : 'Downloaded Strength Matrix PNG card'
+                    );
+                  } catch {
+                    onNotify?.('Could not render Matrix card');
+                  } finally {
+                    setSharingCard(false);
+                  }
+                }}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{sharingCard ? 'Rendering PNG...' : 'Share Matrix Card'}</span>
+              </Button>
+            </div>
           </>
         ) : (
           <>
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-sm text-[var(--akf-text-secondary)] leading-relaxed">
               {activePreset.summary}
             </p>
             <div className="grid grid-cols-3 gap-3 pt-1">
               <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Rep Range</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                <div className="text-xs text-[var(--akf-text-muted)]">Rep Range</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[var(--akf-text)] mt-0.5">
                   {activePreset.repRange}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Rest Interval</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                <div className="text-xs text-[var(--akf-text-muted)]">Rest Interval</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[var(--akf-text)] mt-0.5">
                   {activePreset.restWindow}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Weekly Volume</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-[#4D7C0F] dark:text-[#B8F500] mt-0.5">
+                <div className="text-xs text-[var(--akf-text-muted)]">Weekly Volume</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[var(--akf-accent-text)] mt-0.5">
                   {activePreset.weeklySets}
                 </div>
               </div>
             </div>
+
+            {!profile && onStartAssessment && (
+              <div className="mt-2 rounded-[var(--akf-radius-md)] border border-dashed border-[var(--akf-border-strong)] bg-[var(--akf-surface-muted)] px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 text-xs text-[var(--akf-text-secondary)]">
+                  <ClipboardCheck className="w-4 h-4 text-[var(--akf-accent-text)] shrink-0" />
+                  <span>No personal score yet — unlock your custom 6-axis matrix.</span>
+                </div>
+                <Button variant="secondary" size="sm" onClick={onStartAssessment}>
+                  <span>Assess Now</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            )}
           </>
         )}
       </div>
-    </div>
+    </Card>
   );
 }
